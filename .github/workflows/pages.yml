@@ -14,6 +14,10 @@ name: Publicar no GitHub Pages
 #   /resultados-ti/         -> branch resultados-ti
 #   /gestao-ponto/          -> branch gestao-ponto
 #   /feedbacks-carreira/    -> branch feedbacks-carreira
+#   /velox-parte-1/         -> branch velox-parte-1
+#
+# JS/CSS locais são embutidos no HTML e todo HTML publicado é criptografado com StatiCrypt usando o secret MOTION_TOKEN.
+# Sem o secret, a publicação é cancelada (nada sai sem proteção).
 on:
   push:
     branches: [main]
@@ -61,6 +65,8 @@ jobs:
         with: { ref: gestao-ponto, path: gestao-ponto }
       - uses: actions/checkout@v4
         with: { ref: feedbacks-carreira, path: feedbacks-carreira }
+      - uses: actions/checkout@v4
+        with: { ref: velox-parte-1, path: velox-parte-1 }
       - name: Montar site
         run: |
           mkdir -p _site
@@ -77,6 +83,29 @@ jobs:
           rsync -a --exclude .git --exclude .github resultados-ti/ _site/resultados-ti/
           rsync -a --exclude .git --exclude .github gestao-ponto/ _site/gestao-ponto/
           rsync -a --exclude .git --exclude .github feedbacks-carreira/ _site/feedbacks-carreira/
+          rsync -a --exclude .git --exclude .github velox-parte-1/ _site/velox-parte-1/
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Proteger com token (StatiCrypt)
+        env:
+          MOTION_TOKEN: ${{ secrets.MOTION_TOKEN }}
+        run: |
+          if [ -z "$MOTION_TOKEN" ]; then
+            echo "::error::Secret MOTION_TOKEN não configurado. Publicação cancelada para não expor o conteúdo."
+            exit 1
+          fi
+          # StatiCrypt só criptografa HTML: antes, embute JS/CSS locais e tira do site os arquivos de texto soltos
+          python3 hub/.github/scripts/embutir_assets.py _site
+          npx -y staticrypt@3.5.4 _site -r -d _protegido -p "$MOTION_TOKEN" --short --remember 30 \
+            --template-title "Motion designs · acesso restrito" \
+            --template-instructions "Digite o token de acesso." \
+            --template-placeholder "Token" \
+            --template-button "Entrar" \
+            --template-remember "Lembrar neste aparelho (30 dias)" \
+            --template-error "Token inválido" \
+            --template-color-primary "#ff6a13" \
+            --template-color-secondary "#0a0c11"
+          rm -rf _site && mv _protegido/_site _site && rm -rf _protegido
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
