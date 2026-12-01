@@ -98,7 +98,7 @@ jobs:
           python3 hub/.github/scripts/embutir_assets.py _site
           npx -y staticrypt@3.5.4 _site -r -d _protegido -p "$MOTION_TOKEN" --short --remember 30 \
             --template-title "Motion designs · acesso restrito" \
-            --template-instructions "Digite o token de acesso." \
+            --template-instructions "Digite o token uma vez. Ele fica salvo neste aparelho por 30 dias." \
             --template-placeholder "Token" \
             --template-button "Entrar" \
             --template-remember "Lembrar neste aparelho (30 dias)" \
@@ -106,6 +106,12 @@ jobs:
             --template-color-primary "#ff6a13" \
             --template-color-secondary "#0a0c11"
           rm -rf _site && mv _protegido/_site _site && rm -rf _protegido
+          # Token pedido uma vez só: "lembrar" sempre marcado (e escondido). Como todas as páginas
+          # usam o mesmo salt, quem já digitou o token entra direto nas outras por 30 dias.
+          find _site -name '*.html' -exec sed -i \
+            -e 's#<input id="staticrypt-remember" type="checkbox" name="remember" />#<input id="staticrypt-remember" type="checkbox" name="remember" checked />#' \
+            -e 's#id="staticrypt-remember-label" class="staticrypt-remember hidden"#id="staticrypt-remember-label" class="staticrypt-remember hidden" style="display:none"#' {} +
+          grep -L 'name="remember" checked' -r _site --include='*.html' | head -5 | sed 's/^/::warning::sem lembrar automático: /'
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
